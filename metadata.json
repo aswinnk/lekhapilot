@@ -1,0 +1,6 @@
+{
+  "name": "LekhaPilot",
+  "description": "Voice-first GST and compliance autopilot for Indian micro-vendors and Chartered Accountants. Turn vernacular voice notes, invoice photos, and UPI alerts into reconciled ledgers and CA-ready GSTR-1 and GSTR-3B filing packs.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

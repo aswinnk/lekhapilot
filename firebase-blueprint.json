@@ -1,0 +1,445 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private authenticated user settings and workspace preference.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "preferredRole": {
+          "type": "string",
+          "enum": ["vendor", "ca"]
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en-IN", "hi-IN", "ta-IN", "te-IN", "mr-IN"]
+        },
+        "demoSeeded": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "preferredRole", "preferredLanguage", "demoSeeded", "createdAt", "updatedAt"]
+    },
+    "Business": {
+      "title": "Business Entity",
+      "description": "GST-registered or micro-vendor MSME entity managed by a vendor or CA.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "tradeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "legalName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "gstin": {
+          "type": "string",
+          "pattern": "^([0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}|UNREGISTERED)$",
+          "maxLength": 15
+        },
+        "stateCode": {
+          "type": "string",
+          "pattern": "^[0-9]{2}$",
+          "maxLength": 2
+        },
+        "stateName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "filingScheme": {
+          "type": "string",
+          "enum": ["regular_monthly", "qrmp", "composition"]
+        },
+        "annualTurnoverBand": {
+          "type": "string",
+          "enum": ["below_40l", "40l_to_1_5cr", "1_5cr_to_5cr", "above_5cr"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "tradeName", "legalName", "gstin", "stateCode", "stateName", "category", "filingScheme", "annualTurnoverBand", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Tax Invoice",
+      "description": "Structured sales or purchase invoice captured via voice, OCR, WhatsApp, UPI, or manual entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "businessId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "invoiceNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "invoiceDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "filingPeriod": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}$",
+          "maxLength": 7
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["sale", "purchase"]
+        },
+        "supplyType": {
+          "type": "string",
+          "enum": ["b2b", "b2c"]
+        },
+        "partyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "partyGstin": {
+          "type": "string",
+          "maxLength": 15
+        },
+        "placeOfSupplyStateCode": {
+          "type": "string",
+          "pattern": "^[0-9]{2}$",
+          "maxLength": 2
+        },
+        "hsnCode": {
+          "type": "string",
+          "maxLength": 12
+        },
+        "gstRate": {
+          "type": "number"
+        },
+        "taxableValue": {
+          "type": "number"
+        },
+        "cgst": {
+          "type": "number"
+        },
+        "sgst": {
+          "type": "number"
+        },
+        "igst": {
+          "type": "number"
+        },
+        "totalAmount": {
+          "type": "number"
+        },
+        "sourceMethod": {
+          "type": "string",
+          "enum": ["voice", "ocr", "whatsapp", "upi", "manual"]
+        },
+        "sourceSnippet": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "confidence": {
+          "type": "string",
+          "enum": ["high", "medium", "low"]
+        },
+        "gstinValid": {
+          "type": "boolean"
+        },
+        "mathValid": {
+          "type": "boolean"
+        },
+        "isDuplicateRisk": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["needs_review", "verified", "itc_mismatch", "archived"]
+        },
+        "reviewNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "matchedTransactionId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "businessId",
+        "invoiceNumber",
+        "invoiceDate",
+        "filingPeriod",
+        "direction",
+        "supplyType",
+        "partyName",
+        "partyGstin",
+        "placeOfSupplyStateCode",
+        "hsnCode",
+        "gstRate",
+        "taxableValue",
+        "cgst",
+        "sgst",
+        "igst",
+        "totalAmount",
+        "sourceMethod",
+        "sourceSnippet",
+        "confidence",
+        "gstinValid",
+        "mathValid",
+        "isDuplicateRisk",
+        "status",
+        "reviewNote",
+        "matchedTransactionId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BankTransaction": {
+      "title": "Bank or UPI Transaction",
+      "description": "Imported Account Aggregator or UPI payment alert used for invoice reconciliation.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "businessId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "txDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "filingPeriod": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}$",
+          "maxLength": 7
+        },
+        "counterparty": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "upiRef": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["credit", "debit"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "bankLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["aa_feed", "upi_sms", "csv_import"]
+        },
+        "matchStatus": {
+          "type": "string",
+          "enum": ["unmatched", "matched", "missing_invoice", "ignored"]
+        },
+        "matchedInvoiceId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "businessId",
+        "txDate",
+        "filingPeriod",
+        "counterparty",
+        "upiRef",
+        "direction",
+        "amount",
+        "bankLabel",
+        "sourceType",
+        "matchStatus",
+        "matchedInvoiceId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FilingSnapshot": {
+      "title": "GST Return Snapshot",
+      "description": "Computed GSTR-1 or GSTR-3B filing pack snapshot with terminal archival lock.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "businessId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "returnType": {
+          "type": "string",
+          "enum": ["GSTR-1", "GSTR-3B"]
+        },
+        "filingPeriod": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}$",
+          "maxLength": 7
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "ca_reviewed", "ready_to_file", "archived"]
+        },
+        "invoiceCount": {
+          "type": "number"
+        },
+        "totalTaxable": {
+          "type": "number"
+        },
+        "outputCgst": {
+          "type": "number"
+        },
+        "outputSgst": {
+          "type": "number"
+        },
+        "outputIgst": {
+          "type": "number"
+        },
+        "eligibleItc": {
+          "type": "number"
+        },
+        "itcAtRisk": {
+          "type": "number"
+        },
+        "netCashPayable": {
+          "type": "number"
+        },
+        "dueDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "businessId",
+        "returnType",
+        "filingPeriod",
+        "status",
+        "invoiceCount",
+        "totalTaxable",
+        "outputCgst",
+        "outputSgst",
+        "outputIgst",
+        "eligibleItc",
+        "itcAtRisk",
+        "netCashPayable",
+        "dueDate",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user settings and workspace role preferences."
+    },
+    "/businesses/{businessId}": {
+      "schema": { "$ref": "#/entities/Business" },
+      "description": "MSME vendor businesses owned by the authenticated user."
+    },
+    "/businesses/{businessId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Tax invoices scoped under a parent business entity."
+    },
+    "/businesses/{businessId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/BankTransaction" },
+      "description": "Account Aggregator and UPI bank transactions scoped under a parent business entity."
+    },
+    "/businesses/{businessId}/filings/{filingId}": {
+      "schema": { "$ref": "#/entities/FilingSnapshot" },
+      "description": "GSTR-1 and GSTR-3B return snapshots scoped under a parent business entity."
+    }
+  }
+}

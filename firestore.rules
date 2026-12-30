@@ -1,0 +1,278 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core identity & validation helpers
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerifiedUser() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isValidId(id) { return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function isNonNegNumber(v) { return (v is int || v is float) && v >= 0 && v <= 100000000000; }
+    function isValidDateStr(s) { return s is string && s.size() == 10 && s.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+    function isValidPeriodStr(s) { return s is string && s.size() == 7 && s.matches('^[0-9]{4}-[0-9]{2}$'); }
+    function isValidGstinOrUnreg(s) {
+      return s is string && s.size() >= 12 && s.size() <= 15 &&
+        s.matches('^([0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}|UNREGISTERED)$');
+    }
+
+    function isBusinessOwner(businessId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/businesses/$(businessId)) &&
+        get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid;
+    }
+
+    function isBusinessOwnerAfter(businessId) {
+      return isSignedIn() &&
+        existsAfter(/databases/$(database)/documents/businesses/$(businessId)) &&
+        getAfter(/databases/$(database)/documents/businesses/$(businessId)).data.ownerId == request.auth.uid;
+    }
+
+    // Entity Blueprints
+    function isValidUserProfile(d) {
+      return d.uid is string && isValidId(d.uid) && d.uid == request.auth.uid &&
+        d.displayName is string && d.displayName.size() <= 120 &&
+        d.email is string && d.email.size() <= 180 &&
+        d.preferredRole in ['vendor', 'ca'] &&
+        d.preferredLanguage in ['en-IN', 'hi-IN', 'ta-IN', 'te-IN', 'mr-IN'] &&
+        d.demoSeeded is bool &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidBusiness(d) {
+      return d.ownerId is string && isValidId(d.ownerId) && d.ownerId == request.auth.uid &&
+        d.tradeName is string && d.tradeName.size() >= 2 && d.tradeName.size() <= 120 &&
+        d.legalName is string && d.legalName.size() <= 120 &&
+        isValidGstinOrUnreg(d.gstin) &&
+        d.stateCode is string && d.stateCode.size() == 2 && d.stateCode.matches('^[0-9]{2}$') &&
+        d.stateName is string && d.stateName.size() >= 2 && d.stateName.size() <= 60 &&
+        d.category is string && d.category.size() >= 2 && d.category.size() <= 60 &&
+        d.filingScheme in ['regular_monthly', 'qrmp', 'composition'] &&
+        d.annualTurnoverBand in ['below_40l', '40l_to_1_5cr', '1_5cr_to_5cr', 'above_5cr'] &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidInvoice(d, pathBusinessId) {
+      return d.ownerId is string && isValidId(d.ownerId) && d.ownerId == request.auth.uid &&
+        d.businessId is string && isValidId(d.businessId) && d.businessId == pathBusinessId &&
+        d.invoiceNumber is string && d.invoiceNumber.size() >= 1 && d.invoiceNumber.size() <= 60 &&
+        isValidDateStr(d.invoiceDate) &&
+        isValidPeriodStr(d.filingPeriod) &&
+        d.direction in ['sale', 'purchase'] &&
+        d.supplyType in ['b2b', 'b2c'] &&
+        d.partyName is string && d.partyName.size() >= 1 && d.partyName.size() <= 140 &&
+        d.partyGstin is string && d.partyGstin.size() <= 15 &&
+        d.placeOfSupplyStateCode is string && d.placeOfSupplyStateCode.size() == 2 && d.placeOfSupplyStateCode.matches('^[0-9]{2}$') &&
+        d.hsnCode is string && d.hsnCode.size() <= 12 &&
+        (d.gstRate in [0, 0.25, 3, 5, 12, 18, 28]) &&
+        isNonNegNumber(d.taxableValue) &&
+        isNonNegNumber(d.cgst) &&
+        isNonNegNumber(d.sgst) &&
+        isNonNegNumber(d.igst) &&
+        isNonNegNumber(d.totalAmount) &&
+        d.sourceMethod in ['voice', 'ocr', 'whatsapp', 'upi', 'manual'] &&
+        d.sourceSnippet is string && d.sourceSnippet.size() <= 600 &&
+        d.confidence in ['high', 'medium', 'low'] &&
+        d.gstinValid is bool &&
+        d.mathValid is bool &&
+        d.isDuplicateRisk is bool &&
+        d.status in ['needs_review', 'verified', 'itc_mismatch', 'archived'] &&
+        d.reviewNote is string && d.reviewNote.size() <= 300 &&
+        d.matchedTransactionId is string && d.matchedTransactionId.size() <= 128 &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(d, pathBusinessId) {
+      return d.ownerId is string && isValidId(d.ownerId) && d.ownerId == request.auth.uid &&
+        d.businessId is string && isValidId(d.businessId) && d.businessId == pathBusinessId &&
+        isValidDateStr(d.txDate) &&
+        isValidPeriodStr(d.filingPeriod) &&
+        d.counterparty is string && d.counterparty.size() >= 1 && d.counterparty.size() <= 140 &&
+        d.upiRef is string && d.upiRef.size() <= 60 &&
+        d.direction in ['credit', 'debit'] &&
+        isNonNegNumber(d.amount) &&
+        d.bankLabel is string && d.bankLabel.size() <= 80 &&
+        d.sourceType in ['aa_feed', 'upi_sms', 'csv_import'] &&
+        d.matchStatus in ['unmatched', 'matched', 'missing_invoice', 'ignored'] &&
+        d.matchedInvoiceId is string && d.matchedInvoiceId.size() <= 128 &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidFiling(d, pathBusinessId) {
+      return d.ownerId is string && isValidId(d.ownerId) && d.ownerId == request.auth.uid &&
+        d.businessId is string && isValidId(d.businessId) && d.businessId == pathBusinessId &&
+        d.returnType in ['GSTR-1', 'GSTR-3B'] &&
+        isValidPeriodStr(d.filingPeriod) &&
+        d.status in ['draft', 'ca_reviewed', 'ready_to_file', 'archived'] &&
+        isNonNegNumber(d.invoiceCount) &&
+        isNonNegNumber(d.totalTaxable) &&
+        isNonNegNumber(d.outputCgst) &&
+        isNonNegNumber(d.outputSgst) &&
+        isNonNegNumber(d.outputIgst) &&
+        isNonNegNumber(d.eligibleItc) &&
+        isNonNegNumber(d.itcAtRisk) &&
+        isNonNegNumber(d.netCashPayable) &&
+        isValidDateStr(d.dueDate) &&
+        d.notes is string && d.notes.size() <= 400 &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    // 1. Private User Profile (PII isolated to owner)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && userId == request.auth.uid;
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        incoming().keys().hasAll(['uid', 'displayName', 'email', 'preferredRole', 'preferredLanguage', 'demoSeeded', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['uid', 'displayName', 'email', 'preferredRole', 'preferredLanguage', 'demoSeeded', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'preferredRole', 'preferredLanguage', 'demoSeeded', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Managed MSME Businesses
+    match /businesses/{businessId} {
+      allow get: if isSignedIn() && isValidId(businessId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidId(businessId) &&
+        incoming().keys().hasAll(['ownerId', 'tradeName', 'legalName', 'gstin', 'stateCode', 'stateName', 'category', 'filingScheme', 'annualTurnoverBand', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'tradeName', 'legalName', 'gstin', 'stateCode', 'stateName', 'category', 'filingScheme', 'annualTurnoverBand', 'createdAt', 'updatedAt']) &&
+        isValidBusiness(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(businessId) &&
+        isValidBusiness(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['tradeName', 'legalName', 'gstin', 'stateCode', 'stateName', 'category', 'filingScheme', 'annualTurnoverBand', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(businessId) && existing().ownerId == request.auth.uid;
+
+      // 3. Tax Invoices Subcollection
+      match /invoices/{invoiceId} {
+        allow get: if isSignedIn() && isValidId(businessId) && isValidId(invoiceId) && existing().ownerId == request.auth.uid && isBusinessOwner(businessId);
+        allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(businessId) &&
+          isValidId(invoiceId) &&
+          incoming().keys().hasAll(['ownerId', 'businessId', 'invoiceNumber', 'invoiceDate', 'filingPeriod', 'direction', 'supplyType', 'partyName', 'partyGstin', 'placeOfSupplyStateCode', 'hsnCode', 'gstRate', 'taxableValue', 'cgst', 'sgst', 'igst', 'totalAmount', 'sourceMethod', 'sourceSnippet', 'confidence', 'gstinValid', 'mathValid', 'isDuplicateRisk', 'status', 'reviewNote', 'matchedTransactionId', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'businessId', 'invoiceNumber', 'invoiceDate', 'filingPeriod', 'direction', 'supplyType', 'partyName', 'partyGstin', 'placeOfSupplyStateCode', 'hsnCode', 'gstRate', 'taxableValue', 'cgst', 'sgst', 'igst', 'totalAmount', 'sourceMethod', 'sourceSnippet', 'confidence', 'gstinValid', 'mathValid', 'isDuplicateRisk', 'status', 'reviewNote', 'matchedTransactionId', 'createdAt', 'updatedAt']) &&
+          isValidInvoice(incoming(), businessId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isBusinessOwnerAfter(businessId);
+        allow update: if isVerifiedUser() &&
+          isValidId(businessId) &&
+          isValidId(invoiceId) &&
+          isValidInvoice(incoming(), businessId) &&
+          existing().ownerId == request.auth.uid &&
+          existing().status != 'archived' &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().businessId == existing().businessId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isBusinessOwner(businessId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'invoiceNumber', 'invoiceDate', 'filingPeriod', 'direction', 'supplyType',
+            'partyName', 'partyGstin', 'placeOfSupplyStateCode', 'hsnCode', 'gstRate',
+            'taxableValue', 'cgst', 'sgst', 'igst', 'totalAmount',
+            'confidence', 'gstinValid', 'mathValid', 'isDuplicateRisk',
+            'status', 'reviewNote', 'matchedTransactionId', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedUser() &&
+          isValidId(businessId) &&
+          isValidId(invoiceId) &&
+          existing().ownerId == request.auth.uid &&
+          existing().status != 'archived' &&
+          isBusinessOwner(businessId);
+      }
+
+      // 4. Bank / UPI Transactions Subcollection
+      match /transactions/{txId} {
+        allow get: if isSignedIn() && isValidId(businessId) && isValidId(txId) && existing().ownerId == request.auth.uid && isBusinessOwner(businessId);
+        allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(businessId) &&
+          isValidId(txId) &&
+          incoming().keys().hasAll(['ownerId', 'businessId', 'txDate', 'filingPeriod', 'counterparty', 'upiRef', 'direction', 'amount', 'bankLabel', 'sourceType', 'matchStatus', 'matchedInvoiceId', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'businessId', 'txDate', 'filingPeriod', 'counterparty', 'upiRef', 'direction', 'amount', 'bankLabel', 'sourceType', 'matchStatus', 'matchedInvoiceId', 'createdAt', 'updatedAt']) &&
+          isValidTransaction(incoming(), businessId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isBusinessOwnerAfter(businessId);
+        allow update: if isVerifiedUser() &&
+          isValidId(businessId) &&
+          isValidId(txId) &&
+          isValidTransaction(incoming(), businessId) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().businessId == existing().businessId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isBusinessOwner(businessId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['matchStatus', 'matchedInvoiceId', 'updatedAt']);
+        allow delete: if isVerifiedUser() &&
+          isValidId(businessId) &&
+          isValidId(txId) &&
+          existing().ownerId == request.auth.uid &&
+          isBusinessOwner(businessId);
+      }
+
+      // 5. GST Return Snapshots Subcollection (Terminal lock once archived)
+      match /filings/{filingId} {
+        allow get: if isSignedIn() && isValidId(businessId) && isValidId(filingId) && existing().ownerId == request.auth.uid && isBusinessOwner(businessId);
+        allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedUser() &&
+          isValidId(businessId) &&
+          isValidId(filingId) &&
+          incoming().keys().hasAll(['ownerId', 'businessId', 'returnType', 'filingPeriod', 'status', 'invoiceCount', 'totalTaxable', 'outputCgst', 'outputSgst', 'outputIgst', 'eligibleItc', 'itcAtRisk', 'netCashPayable', 'dueDate', 'notes', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'businessId', 'returnType', 'filingPeriod', 'status', 'invoiceCount', 'totalTaxable', 'outputCgst', 'outputSgst', 'outputIgst', 'eligibleItc', 'itcAtRisk', 'netCashPayable', 'dueDate', 'notes', 'createdAt', 'updatedAt']) &&
+          isValidFiling(incoming(), businessId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isBusinessOwnerAfter(businessId);
+        allow update: if isVerifiedUser() &&
+          isValidId(businessId) &&
+          isValidId(filingId) &&
+          isValidFiling(incoming(), businessId) &&
+          existing().ownerId == request.auth.uid &&
+          existing().status != 'archived' &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().businessId == existing().businessId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isBusinessOwner(businessId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']);
+        allow delete: if isVerifiedUser() &&
+          isValidId(businessId) &&
+          isValidId(filingId) &&
+          existing().ownerId == request.auth.uid &&
+          existing().status != 'archived' &&
+          isBusinessOwner(businessId);
+      }
+    }
+  }
+}
